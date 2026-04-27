@@ -1,21 +1,20 @@
 # session-saver
 
-A Claude Code hook that automatically saves your session transcripts to an Obsidian vault as readable markdown files — so nothing you worked through with Claude gets lost when the window closes.
+Automatically saves Claude Code session transcripts as markdown files on every 10 tool calls and on session exit.
 
-It hooks into two Claude Code lifecycle events: every 10 tool calls for a rolling snapshot, and once more on session exit for a clean final copy. Each file includes YAML frontmatter (`session_id`, `saved_at`, `save_type`) and formats the conversation into readable `**You** / **Claude**` blocks, with inline tool calls noted in place.
+## What it does
 
-Written in Swift. Compiled to a single binary. No dependencies beyond Xcode command line tools.
+- **Every 10 tool calls** — saves a periodic snapshot (e.g. `session-abc12345-2026-04-26-t10.md`)
+- **On session exit** — saves a final copy (e.g. `session-abc12345-2026-04-26.md`)
+- **Default output** → `~/claude-sessions/`
 
----
+Files are formatted markdown with YAML frontmatter (`session_id`, `saved_at`, `save_type`).
 
 ## Requirements
 
 - macOS 14+
-- Xcode command line tools (`swiftc`)
-- An Obsidian vault at `~/Developer/obsidian` (or edit the path in `Sources/session-saver.swift`)
+- Xcode Command Line Tools (`xcode-select --install`)
 - Claude Code
-
----
 
 ## Install
 
@@ -26,54 +25,48 @@ chmod +x install.sh
 
 The install script:
 1. Compiles `Sources/session-saver.swift` → `~/.claude/hooks/session-saver`
-2. Merges `PostToolUse` and `Stop` hook entries into `~/.claude/settings.json`
+2. Merges `PostToolUse` and `Stop` hooks into `~/.claude/settings.json`
 
-Sessions are saved to `~/Developer/obsidian/AI/sessions/`.
+## Configuration
 
----
+### Output directory
 
-## How it works
+Set `CLAUDE_SESSION_SAVER_OUTPUT` in your shell profile before installing:
 
-| Event | Behaviour |
-|---|---|
-| `PostToolUse` | Saves a snapshot every 10 tool calls |
-| `Stop` | Saves a final copy when the session ends |
+```zsh
+export CLAUDE_SESSION_SAVER_OUTPUT="$HOME/my-notes/claude-sessions"
+./install.sh
+```
 
-### File naming
+The env var is read at runtime, so you can change it without recompiling.
 
-| Save type | Pattern |
+### Frequency
+
+Edit `toolCallThreshold` at the top of `Sources/session-saver.swift`, then re-run `./install.sh`.
+
+## File naming
+
+| Save type | Filename pattern |
 |---|---|
 | Periodic | `session-{id8}-{date}-t{count}.md` |
 | Final | `session-{id8}-{date}.md` |
 
----
+## Obsidian users
 
-## Customisation
+If you use Obsidian, point `CLAUDE_SESSION_SAVER_OUTPUT` at a folder inside your vault:
 
-Open `Sources/session-saver.swift` and edit the top of the file:
-
-```swift
-let vaultPath = (ProcessInfo.processInfo.environment["HOME"] ?? "") + "/Developer/obsidian"
-let transcriptFolder = "AI/sessions"
-let toolCallThreshold = 10
+```zsh
+export CLAUDE_SESSION_SAVER_OUTPUT="$HOME/obsidian/AI/sessions"
 ```
 
-After editing, re-run `./install.sh` to recompile and redeploy.
+To also install the session knowledge-extraction skill:
 
----
+```zsh
+./install.sh --with-skill
+```
 
-## Processing sessions later
-
-Run the `learn` skill in Claude against any saved session file to extract architecture decisions, patterns, and notes into your knowledge base.
-
----
+The skill reads saved session files and extracts durable learnings into your knowledge base.
 
 ## Uninstall
 
 Remove the `session-saver` entries from `~/.claude/settings.json` and delete `~/.claude/hooks/session-saver`.
-
----
-
-## License
-
-MIT — see [LICENSE](LICENSE).

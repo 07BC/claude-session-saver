@@ -2,7 +2,7 @@
 
 // session-saver.swift
 // Reads Claude Code transcript from stdin (hook input) and saves
-// to Obsidian as a timestamped markdown file.
+// to a markdown file.
 //
 // Triggered by Claude Code hooks:
 //   - PostToolUse (every 10 tool calls) → periodic save
@@ -12,8 +12,17 @@ import Foundation
 
 // MARK: - Config
 
-let vaultPath = (ProcessInfo.processInfo.environment["HOME"] ?? "") + "/Developer/obsidian"
-let transcriptFolder = "AI/sessions"
+let home = ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()
+
+// Output directory. Override with CLAUDE_SESSION_SAVER_OUTPUT env var.
+let outputDir: String = {
+  let env = ProcessInfo.processInfo.environment
+  if let custom = env["CLAUDE_SESSION_SAVER_OUTPUT"], !custom.isEmpty {
+    return custom
+  }
+  return home + "/claude-sessions"
+}()
+
 let toolCallThreshold = 10
 
 // MARK: - Hook input model
@@ -161,9 +170,7 @@ func main() {
     exit(0)
   }
 
-  let outputDir = "\(vaultPath)/\(transcriptFolder)"
   let filename = safeFilename(from: sessionId)
-  // For periodic saves, suffix with tool count to avoid overwriting
   let finalFilename: String
   if isPeriodic {
     let count = toolCallCount(in: transcriptPath)
@@ -176,8 +183,7 @@ func main() {
   do {
     try ensureDirectory(outputDir)
     try save(content: content, to: outputPath)
-    // Claude Code hook stdout is shown in the tool output
-    print("Session saved → \(transcriptFolder)/\(finalFilename)")
+    print("Session saved → \(outputDir)/\(finalFilename)")
   } catch {
     fputs("session-saver error: \(error)\n", stderr)
     exit(1)
